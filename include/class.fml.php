@@ -208,6 +208,7 @@ class FML implements FMLConstants
 		add_filter( 'image_downsize', array( $this, 'filter_image_downsize'), 10, 3 );
 		add_filter( 'get_attached_file', array( get_class($this), 'filter_get_attached_file'), 10, 2 );
 		add_filter( 'wp_get_attachment_metadata', array( $this, 'filter_wp_get_attachment_metadata'), 10, 2 );
+		add_filter( 'wp_calculate_image_srcset_meta', array( $this, 'filter_wp_calculate_image_srcset_meta'), 10, 4 );
 		// TODO make this optional depending on the style of handling shortcode injection
 		add_filter( 'media_send_to_editor', array( $this, 'filter_media_send_to_editor'), 10, 3 );
 		add_filter( 'get_image_tag_class', array($this,'filter_image_tag_class'), 10, 4 );
@@ -250,7 +251,7 @@ class FML implements FMLConstants
 			//    2 (needed), it's up-to-date, and has better support
 			// 2) picturefill.js can be registered anywhere to allow you to use
 			//    it on admin or login pages without having to add 3 actions
-			$this->register_picturefill_script();
+			// Native srcset only: no picturefill polyfill (ADR-0001).
 			add_filter( 'wp_get_attachment_image_attributes', array( $this, 'attachment_inject_srcset_srcs' ), 10, 3 );
 		}
 
@@ -1383,7 +1384,7 @@ class FML implements FMLConstants
 	        'attributes' => null,
 	        'content' => isset($matches[8]) && $matches[9] == '</' . $matches[2] . '>' ? $matches[8] : null
 	    );
-	    if(preg_match_all('#([a-z0-9\-]+)((=)(")(.*?)("))?(?:(\s)|$)#i', $matches[5], $attrs)) {
+	    if(preg_match_all('#([a-z0-9\-]+)((=)(")(.*?)("))?(?:(\s)|$)#is', $matches[5], $attrs)) {
 	        $results['attributes'] = array();
 	        foreach($attrs[1] as $i => $attr) {
 	            $results['attributes'][$attr] = isset($attrs[5][$i]) && ! empty($attrs[5][$i]) ? ($attrs[5][$i] != '<attr:value>' ? $attrs[5][$i] : "") : $attr;
@@ -1794,12 +1795,8 @@ class FML implements FMLConstants
 		}
 		$attr['srcset'] = implode( ', ', $srcsets );
 
-		// 3. Replace src with small image
-		if ( $is_icon ) {
-			$attr['src'] = $metadata['sizes']['Square']['src'];
-		} else {
-			$attr['src'] = $metadata['sizes']['Thumbnail']['src'];
-		}
+		// 3. Keep src as the requested size from image_downsize(); readers
+		// that ignore srcset (feeds, Photon, ActivityPub) need it (ADR-0001).
 
 		// 4. Figure out sizes if not set already
 		$attr = $this->_image_inject_sizes( $attr, $post, $size );
@@ -1810,11 +1807,7 @@ class FML implements FMLConstants
 		//unset($attr['width']);
 		//unset($attr['height']);
 
-		// 5. Queue picturefill
-		// Will not grow image on older browsers if not in the_content().
-		// For instance, if you create an article where only image is post
-		// thumbnail
-		wp_enqueue_script( 'picturefill' );
+		// 5. (removed) picturefill: every supported browser has native srcset.
 
 		// 6. Return image
 		return $attr;
@@ -2152,6 +2145,25 @@ class FML implements FMLConstants
 
 		//$metadata['image_meta'] = self::_wp_read_image_metadata( $flickr_data );
 		return $metadata;
+	}
+	/**
+	 * Keep core's wp_calculate_image_srcset() away from fml media.
+	 *
+	 * Our emulated metadata has Flickr URLs, not files under uploads/, so
+	 * core would read missing 'file' keys (PHP warnings) and build wrong
+	 * URLs. attachment_inject_srcset_srcs() writes the srcset instead.
+	 *
+	 * @param  array  $image_meta    attachment metadata
+	 * @param  array  $size_array    width, height
+	 * @param  string $image_src     src of the image
+	 * @param  int    $attachment_id post id of attachment
+	 * @return array
+	 */
+	public function filter_wp_calculate_image_srcset_meta( $image_meta, $size_array, $image_src, $attachment_id ) {
+		$post = get_post( $attachment_id );
+		if ( !$post || ( $post->post_type != self::POST_TYPE ) ) { return $image_meta; }
+		unset( $image_meta['sizes'] );
+		return $image_meta;
 	}
 	/**
 	 * Just like wp_prepare_attachment_for_js() but for media images.

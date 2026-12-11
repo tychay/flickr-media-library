@@ -1514,10 +1514,6 @@ class FMLAdmin
 			'71d33bf', // version
 			true // in footer?
 		);
-		// for it to support retina, picturefill.js needs to be loaded
-		if ( $this->_fml->use_picturefill ) {
-			wp_enqueue_script( 'picturefill' );
-		}
 		// Need the WPSetAsThumbnail script in post thumbnail handling
 		if ( $page_type == 'post_thumbnail' ) {
 			wp_enqueue_script( 'set-post-thumbnail' );

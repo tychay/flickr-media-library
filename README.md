@@ -3,7 +3,7 @@
 **Donate link:** http://www.kiva.org/lender/tychay  
 **Tags:** flickr, media library, media manager  
 **Requires at least:** 3.5  
-**Tested up to:** 4.2  
+**Tested up to:** 7.1  
 **Stable tag:** trunk  
 
 Extend WordPress's built-in media library with your Flickr account.

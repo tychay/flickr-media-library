@@ -8,7 +8,7 @@ interface FMLConstants
     /**
      * The version of the plugin
      */
-    const VERSION = '0.1';
+    const VERSION = '0.2';
     /**
      * The version of picturefill.js bundled
      */

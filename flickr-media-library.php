@@ -4,7 +4,7 @@
 
 Plugin Name:  Flickr Media Library
 Plugin URI:   http://terrychay.com/wordpress-plugins/flickr-media-library
-Version:      0.1
+Version:      0.2
 Description:  Extend WordPress's built-in media library with your Flickr account.
 Author:       tychay
 Author URI:   http://terrychay.com/
