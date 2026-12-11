@@ -1,7 +1,7 @@
 # image-rendering Specification
 
 ## Purpose
-TBD - created by archiving change revive-for-current-wordpress. Update Purpose after archive.
+How an [fmlmedia] image is emitted: src is the requested Flickr size, FML writes srcset/sizes natively (no picturefill), core srcset code never reads FML metadata, and attributes survive multi-line values (ADR-0001).
 ## Requirements
 ### Requirement: src is the requested size
 An `[fmlmedia]` image SHALL put the Flickr URL returned by `image_downsize(id, size)` in `src`,

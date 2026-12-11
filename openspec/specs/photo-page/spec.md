@@ -1,7 +1,7 @@
 # photo-page Specification
 
 ## Purpose
-TBD - created by archiving change revive-for-current-wordpress. Update Purpose after archive.
+The single fml_photo page renders on the live theme stack (terry2k11-theme, child of Scrawl) on every site with FML active.
 ## Requirements
 ### Requirement: photo page renders on the Scrawl child theme
 The single `fml_photo` page SHALL render with HTTP 200 on every site that has FML active, using
