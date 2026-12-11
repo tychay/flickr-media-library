@@ -21,6 +21,10 @@ class FMLCLI
 	 * : Replace the photo's caption template with the current default
 	 * (post_excerpt_default) before rebuilding the caption.
 	 *
+	 * [--refresh]
+	 * : Fetch the photo's data from Flickr again (title, description, EXIF)
+	 * instead of using FML's cached copy.
+	 *
 	 * ## EXAMPLES
 	 *
 	 *     wp fml import 55691773421 https://www.flickr.com/photos/tychay/55703048619/
@@ -28,7 +32,8 @@ class FMLCLI
 	 * @when after_wp_load
 	 */
 	public function import( $args, $assoc_args ) {
-		$reset  = \WP_CLI\Utils\get_flag_value( $assoc_args, 'reset-caption', false );
+		$reset   = \WP_CLI\Utils\get_flag_value( $assoc_args, 'reset-caption', false );
+		$refresh = \WP_CLI\Utils\get_flag_value( $assoc_args, 'refresh', false );
 		$failed = 0;
 		foreach ( $args as $arg ) {
 			$flickr_id = $arg;
@@ -44,6 +49,11 @@ class FMLCLI
 			$post_id = is_object( $result ) ? $result->ID : $result;
 			if ( !$post_id || is_wp_error( $post_id ) ) {
 				\WP_CLI::warning( "import failed: $arg" );
+				$failed++;
+				continue;
+			}
+			if ( $refresh && !FML::update_flickr_post( $post_id, true ) ) {
+				\WP_CLI::warning( "refresh failed: $arg" );
 				$failed++;
 				continue;
 			}

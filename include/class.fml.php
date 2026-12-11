@@ -1600,7 +1600,7 @@ class FML implements FMLConstants
 			case 'CAPTION_CASCADE':
 				// ADR-0003: Flickr description head, else the EXIF template
 				$head = self::description_head( self::_flickr_description( $flickr_data, $post ) );
-				return ( $head ) ? $head : $this->template_parse( 'terry_photo_format' );
+				return self::caption_paragraphs( ( $head ) ? $head : $this->template_parse( 'terry_photo_format' ) );
 			// TODO: DATES
 			// TODO: PERMISSIONS, VIEWS, EDITABILITY, PUBLIC EDITABILITY, USAGE, COMMENTS, NOTES, PEOPLE
 		}
@@ -2301,6 +2301,17 @@ class FML implements FMLConstants
 		if ( !$head || ( stripos( $head[0], '<b>' ) !== 0 ) ) { return ''; }
 		return implode( '<br />', $head );
 	}
+	/**
+	 * A caption head as paragraphs, like the old .flimg captions:
+	 * [title, place] [camera and lens, exposure]. Splits before the <i> line.
+	 *
+	 * @param  string $html caption head, lines joined with <br />
+	 * @return string
+	 */
+	static public function caption_paragraphs( $html ) {
+		if ( $html === '' ) { return ''; }
+		return '<p>' . preg_replace( '#<br\s*/?>\s*(?=<i>)#i', '</p><p>', $html, 1 ) . '</p>';
+	}
 	static private function _wp_read_image_metadata( $flickr_data ) {
 		if ( empty( $flickr_data['exif'] ) ) {
 			return array();
@@ -2482,7 +2493,8 @@ class FML implements FMLConstants
 	    }
 	    $lens_short = !empty( $exif['Lens Model'] ) ? $exif['Lens Model']['raw'] : ( !empty( $meta['lens'] ) ? $meta['lens'] : '' );
 	    if ( $camera_short && strpos( $lens_short, $camera_short.' ' ) === 0 ) {
-	    	$lens_short = substr( $lens_short, strlen( $camera_short ) + 1 );
+	    	// built-in lens: the exposure line already gives focal length and aperture
+	    	$lens_short = preg_replace( '#\s+\d+(?:\.\d+)?mm f/\d+(?:\.\d+)?$#', '', substr( $lens_short, strlen( $camera_short ) + 1 ) );
 	    }
 	    if ( $lens_short ) {
 	    	$meta['lens_short'] = $lens_short;

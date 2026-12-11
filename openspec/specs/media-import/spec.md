@@ -4,8 +4,14 @@
 Creating and refreshing fml_photo posts from Flickr photo IDs or URLs without the admin UI (wp fml import), and using them as featured images.
 ## Requirements
 ### Requirement: import from the command line
-`wp fml import <flickr-id|flickr-photo-url>...` SHALL create the `fml_photo` for each photo, or refresh it
-if it exists, and print one post ID per line in input order. It SHALL exit non-zero if any photo fails.
+`wp fml import <flickr-id|flickr-photo-url>...` SHALL create the `fml_photo` for each photo, or rebuild its
+caption from FML's cached Flickr data if it exists, and print one post ID per line in input order. It SHALL exit non-zero
+if any photo fails. With `--refresh` it SHALL fetch each photo's data (title, description, EXIF) from Flickr again first;
+with `--reset-caption` it SHALL replace the photo's caption template with the current default.
+
+#### Scenario: refresh after a Flickr edit (agent: WP-CLI on the droplet)
+- **WHEN** a photo's Flickr description changed and `wp fml import <id> --refresh --reset-caption` runs
+- **THEN** its caption shows the new description
 
 #### Scenario: new and existing (agent: WP-CLI on the droplet)
 - **WHEN** `wp fml import 55691773421 https://www.flickr.com/photos/tychay/55703048619/` runs
