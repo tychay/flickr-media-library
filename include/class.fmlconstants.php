@@ -18,6 +18,11 @@ interface FMLConstants
      */
     const SLUG = 'flickr-media-library';
     /**
+     * Caption marker: replaced with the photo's caption inside [fmlmedia]
+     * (opt-in, ADR-0003)
+     */
+    const CAPTION_MARKER = '<!--fml:caption-->';
+    /**
      * The name of the post type this registeres
      */
     const POST_TYPE = 'fml_photo';

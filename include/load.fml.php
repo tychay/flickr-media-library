@@ -20,4 +20,8 @@ if (is_admin()) {
 	$fmla = new FMLAdmin($fml);
 	$fmla->run();
 }
+// WP-CLI: `wp fml import <flickr-id|url>...`
+if ( defined( 'WP_CLI' ) && WP_CLI ) {
+	\WP_CLI::add_command( 'fml', __NAMESPACE__.'\\FMLCLI' );
+}
 include_once dirname( $fml_plugin_file ) . '/include/functions.fml.php';

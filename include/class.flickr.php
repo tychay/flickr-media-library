@@ -120,7 +120,8 @@ class Flickr
     public function __construct($key, $secret = NULL, $callback = NULL)
     {
         // start a new session if there isn't one already
-        if (session_id() == '') {
+        // not under WP-CLI or once output has started (PHP 8 warns)
+        if (session_id() == '' && PHP_SAPI !== 'cli' && !headers_sent()) {
             session_start();
         }
         

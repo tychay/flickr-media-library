@@ -455,6 +455,16 @@ class FML implements FMLConstants
 			}
 			$settings_changed = true;
 		}
+		// add templates new in this version without touching stored ones
+		if ( isset( $settings['templates'] ) && is_array( $settings['templates'] ) ) {
+			$default_templates = $this->_settings_default_special( 'templates' );
+			foreach ( (array) $default_templates as $name=>$template ) {
+				if ( !array_key_exists( $name, $settings['templates'] ) ) {
+					$settings['templates'][$name] = $template;
+					$settings_changed = true;
+				}
+			}
+		}
 		$this->_settings = $settings;
 		if ( $settings_changed ) {
 			$this->settings_update();
@@ -489,7 +499,7 @@ class FML implements FMLConstants
 			'flickr_search_license'           => '1,2,3,4,5,6,7,8', //everything but all rights reserved
 			'post_date_map'                   => 'taken',
 			'post_author_id_other'            => 0, //disabled
-			'post_excerpt_default'            => '[fmldata template="attribution"]',
+			'post_excerpt_default'            => '[fmldata template="caption_cascade"]',
 			'media_default_link'              => false,
 			'media_default_align'             => false,
 			'media_default_size'              => false,
@@ -581,11 +591,11 @@ class FML implements FMLConstants
 				return apply_filters( 'fml_templates_default', array(
 					'yahoo_weather' => '<a href="{{attr:FLICKR_PHOTO_URL}}">© by {{html:FLICKR_OWNER_REALNAME}}{{?!FLICKR_OWNER_REALNAME}}{{html:FLICKR_OWNER_USERNAME}}{{/?FLICKR_OWNER_REALNAME}} on <span class="trademark flickr">flickr</span></a>',
 					'attribution'   => '<a href="{{attr:FLICKR_PHOTO_URL}}">{{html:POST_TITLE,photo}}</a> by <a href="{{attr:FLICKR_OWNER_PEOPLE_URL}}">{{html:FLICKR_OWNER_REALNAME}}{{?!FLICKR_OWNER_REALNAME}}{{html:FLICKR_OWNER_USERNAME}}{{/?FLICKR_OWNER_REALNAME}}</a>',
-					'terry_photo_format' => '<b>{{html:POST_TITLE,Untitled}}</b><br />
-{{?COUNTRY}}{{?_venue}}{{_venue}}, {{/?_venue}}{{?REGION}}{{REGION}}, {{/?REGION}}{{COUNTRY}}<br />{{/?COUNTRY}}
-<br />
-{{?CAMERA_CLEAN}}<i>{{CAMERA_CLEAN}}{{?LENS}}, {{LENS}}{{/?LENS}}<br />
-{{?EXPOSURE_CLEAN}}{{EXPOSURE_CLEAN}} @ {{/?EXPOSURE_CLEAN}}{{APERTURE_CLEAN}}{{?ISO}}, iso{{ISO}}{{/?ISO}}{{?FOCAL_LENGTH_CLEAN}}, {{FOCAL_LENGTH_CLEAN}}{{/?FOCAL_LENGTH_CLEAN}}{{?FOCAL_LENGTH_35}} ({{FOCAL_LENGTH_35}}){{/?FOCAL_LENGTH_35}}</i>{{/?CAMERA_CLEAN}}',
+					// 2026 layout (same as tools/flickr-photos caption.ts):
+					// title / place / camera, lens / 1/60sec @ ƒ2.2, ISO320, 2.2mm (24mm)
+					'terry_photo_format' => '<b>{{html:POST_TITLE,Untitled}}</b>{{?LOCALITY}}<br />{{?_venue}}{{_venue}}, {{/?_venue}}{{LOCALITY}}{{?REGION}}, {{REGION}}{{/?REGION}}{{/?LOCALITY}}{{?CAMERA_SHORT}}<br /><i>{{CAMERA_SHORT}}{{?LENS_SHORT}}, {{LENS_SHORT}}{{/?LENS_SHORT}}</i>{{/?CAMERA_SHORT}}{{?EXPOSURE_RAW}}<br />{{EXPOSURE_RAW}}sec{{?APERTURE_RAW}} @ ƒ{{APERTURE_RAW}}{{/?APERTURE_RAW}}{{?ISO}}, ISO{{ISO}}{{/?ISO}}{{?FOCAL_LENGTH_RAW}}, {{FOCAL_LENGTH_RAW}}mm{{?FOCAL_LENGTH_35_RAW}} ({{FOCAL_LENGTH_35_RAW}}mm){{/?FOCAL_LENGTH_35_RAW}}{{/?FOCAL_LENGTH_RAW}}{{/?EXPOSURE_RAW}}',
+					// Caption cascade (ADR-0003): Flickr description head, else terry_photo_format
+					'caption_cascade' => '{{CAPTION_CASCADE}}',
 					'google_static_map' => '{{?LATITUDE_CLEAN}}<img src="http://maps.googleapis.com/maps/api/staticmap?zoom={{_geo_zoom,15}}&size={{_geo_width,400}}x{{_geo_height,240}}&maptype={{_geo_maptype,roadmap}}&markers=color:{{_gmap_color,blue}}%7Clabel:{{_gmap_label,P}}%7C{{LATITUDE_CLEAN}},{{LONGITUDE_CLEAN}}&sensor=false" width="{{_geo_width,400}}" height="{{_geo_height:240}}{{/?LATITUDE_CLEAN}}" />',
 				) );
 		}
@@ -1095,6 +1105,11 @@ class FML implements FMLConstants
 		} else {
 			$html = $replace . $content;
 		}
+		// ADR-0003: opt-in caption marker gets this photo's caption
+		if ( $post_id && ( strpos( $html, self::CAPTION_MARKER ) !== false ) ) {
+			$caption = str_replace( array( "\r", "\n" ), '', get_post_field( 'post_excerpt', $post_id ) );
+			$html = str_replace( self::CAPTION_MARKER, $caption, $html );
+		}
 		return apply_filters( 'fml_shortcode', $html, $post_id, $atts );
 	}
 	/**
@@ -1580,6 +1595,12 @@ class FML implements FMLConstants
 			case 'FLICKR_PHOTO_URL':
 			case 'FLICKR_PHOTOPAGE':
 				return self::get_flickr_link( $post );
+			case 'FLICKR_DESCRIPTION_HEAD':
+				return self::description_head( self::_flickr_description( $flickr_data, $post ) );
+			case 'CAPTION_CASCADE':
+				// ADR-0003: Flickr description head, else the EXIF template
+				$head = self::description_head( self::_flickr_description( $flickr_data, $post ) );
+				return ( $head ) ? $head : $this->template_parse( 'terry_photo_format' );
 			// TODO: DATES
 			// TODO: PERMISSIONS, VIEWS, EDITABILITY, PUBLIC EDITABILITY, USAGE, COMMENTS, NOTES, PEOPLE
 		}
@@ -2243,6 +2264,43 @@ class FML implements FMLConstants
 	 * @return array               image meta from EXIF
 	 * @todo  think of moving this into the metadata field
 	 */
+	/**
+	 * "2.22 mm" → "2.2", "24 mm" → "24" (one decimal, like flickr-photos)
+	 */
+	static private function _short_mm( $value ) {
+		$value = trim( preg_replace( '/\s*mm$/i', '', (string) $value ) );
+		if ( !is_numeric( $value ) ) { return $value; }
+		return rtrim( rtrim( number_format( round( (float) $value, 1 ), 1, '.', '' ), '0' ), '.' );
+	}
+	/**
+	 * The Flickr description (stored data first, post_content as fallback)
+	 */
+	static private function _flickr_description( $flickr_data, $post ) {
+		if ( is_array( $flickr_data ) && !empty( $flickr_data['description']['_content'] ) ) {
+			return $flickr_data['description']['_content'];
+		}
+		return ( $post ) ? $post->post_content : '';
+	}
+	/**
+	 * Top block of a description in Terry's layout (tools/flickr-photos):
+	 * lines before the underscore rule, minus a leading "Blogged in" line,
+	 * joined with <br />. Empty unless the block starts with a bold title.
+	 *
+	 * @param  string $description Flickr description
+	 * @return string
+	 */
+	static public function description_head( $description ) {
+		$head = array();
+		foreach ( preg_split( '/\r\n|\r|\n/', trim( (string) $description ) ) as $line ) {
+			$line = trim( $line );
+			if ( preg_match( '/^_{10,}$/', $line ) ) { break; }
+			if ( $line === '' ) { continue; }
+			if ( !$head && preg_match( '/^Blogged in\b/i', $line ) ) { continue; }
+			$head[] = $line;
+		}
+		if ( !$head || ( stripos( $head[0], '<b>' ) !== 0 ) ) { return ''; }
+		return implode( '<br />', $head );
+	}
 	static private function _wp_read_image_metadata( $flickr_data ) {
 		if ( empty( $flickr_data['exif'] ) ) {
 			return array();
@@ -2332,20 +2390,20 @@ class FML implements FMLConstants
 	    	$meta['camera_clean'] = $flickr_data['camera'];
 	    }
 	    if ( !empty( $exif['Aperture'] ) ) {
-	    	$meta['aperture_clean'] = $exif['Aperture']['clean'];
+	    	$meta['aperture_clean'] = $exif['Aperture']['clean'] ?? $exif['Aperture']['raw'];
 	    }
 	    if ( !empty( $exif['Date and Time (Origninal)'] ) ) {
 	    	$meta['created_timestamp_clean'] = $exif['Date and Time (Original)']['clean'];
 	    }
 	    if ( !empty( $exif['Exposure'] ) ) {
-	    	$meta['exposure_clean'] = $exif['Exposure']['clean'];
+	    	$meta['exposure_clean'] = $exif['Exposure']['clean'] ?? $exif['Exposure']['raw'];
 	    }
 	    if ( !empty( $exif['Focal Length'] ) ) {
-	    	$meta['focal_length_clean'] = $exif['Focal Length']['clean'];
+	    	$meta['focal_length_clean'] = $exif['Focal Length']['clean'] ?? $exif['Focal Length']['raw'];
 	    }
 	    //    exposure_bias_clean = Exposure Bias Clean
 	    if ( !empty( $exif['Exposure Bias'] ) ) {
-	    	$meta['exposure_bias_clean'] = $exif['Exposure Bias']['clean'];
+	    	$meta['exposure_bias_clean'] = $exif['Exposure Bias']['clean'] ?? $exif['Exposure Bias']['raw'];
 	    }
 	    // ExposureMode
 	    //    Flickr handles it better and will auto extract it from EXIF
@@ -2403,6 +2461,31 @@ class FML implements FMLConstants
 		//     lens_info = Lens Info
 	    if ( !empty( $exif['Lens Info'] ) ) {
 	    	$meta['lens_info'] = $exif['Lens Info']['raw'];
+	    }
+	    // 2026 caption layout (terry_photo_format): raw values, short names
+	    if ( !empty( $exif['Exposure'] ) ) {
+	    	$meta['exposure_raw'] = $exif['Exposure']['raw'];
+	    }
+	    if ( !empty( $exif['Aperture'] ) ) {
+	    	$meta['aperture_raw'] = $exif['Aperture']['raw'];
+	    }
+	    if ( !empty( $exif['Focal Length'] ) ) {
+	    	$meta['focal_length_raw'] = self::_short_mm( $exif['Focal Length']['raw'] );
+	    }
+	    if ( !empty( $exif['Focal Length (35mm format)'] ) ) {
+	    	$meta['focal_length_35_raw'] = self::_short_mm( $exif['Focal Length (35mm format)']['raw'] );
+	    }
+	    $camera_short = !empty( $meta['camera_clean'] ) ? $meta['camera_clean'] : $meta['camera'];
+	    $camera_short = preg_replace( '/^Apple\s+/', '', (string) $camera_short );
+	    if ( $camera_short ) {
+	    	$meta['camera_short'] = $camera_short;
+	    }
+	    $lens_short = !empty( $exif['Lens Model'] ) ? $exif['Lens Model']['raw'] : ( !empty( $meta['lens'] ) ? $meta['lens'] : '' );
+	    if ( $camera_short && strpos( $lens_short, $camera_short.' ' ) === 0 ) {
+	    	$lens_short = substr( $lens_short, strlen( $camera_short ) + 1 );
+	    }
+	    if ( $lens_short ) {
+	    	$meta['lens_short'] = $lens_short;
 	    }
 	    // Metering Mode
 	    // City, Provice- State, Country- Primary Location Name
