@@ -2039,6 +2039,17 @@ class FML implements FMLConstants
 		// Translate sizes to array (we'll get the "is_intermediate" info by
 		// checking for the exact ratio below)
 		$size = self::image_size( $size );
+		// WordPress registers an unlimited dimension as 0 (e.g. medium_large
+		// 768x0): leave it unconstrained instead of dividing by it (PHP 8 fatal)
+		if ( is_array( $size ) ) {
+			if ( empty( $size['width'] ) && empty( $size['height'] ) ) {
+				$size = 'full';
+			} elseif ( empty( $size['width'] ) || empty( $size['height'] ) ) {
+				if ( empty( $size['width'] ) )  { $size['width']  = PHP_INT_MAX; }
+				if ( empty( $size['height'] ) ) { $size['height'] = PHP_INT_MAX; }
+				$size['crop'] = false;
+			}
+		}
 
 		// Special case: full
 		// This could be replaced by wp_image_get_metadata except for the need
@@ -2606,8 +2617,11 @@ class FML implements FMLConstants
 			default:
 				// check if built-in flickr types
 				$maybe_size = self::flickr_sizes_to_dims( $size );
-				// it's either a flickr size or a WordPress size type
-				return ( $maybe_size ) ? $maybe_size : $_wp_additional_image_sizes[$size];
+				if ( $maybe_size ) { return $maybe_size; }
+				// a registered WordPress size (core ones like medium_large
+				// included); an unknown name gets the full image, as in core
+				$subsizes = wp_get_registered_image_subsizes();
+				return isset( $subsizes[$size] ) ? $subsizes[$size] : 'full';
 		}
 	}
 	/**
