@@ -1,0 +1,26 @@
+schema: spec-driven-with-adr
+
+context: |
+  Flickr Media Library (FML): WordPress plugin (PHP, 2015, v0.1) that keeps images on Flickr and
+  exposes them through WordPress's media library as a custom post type (fml_photo). Shortcodes
+  [fmlmedia] (image) and [fmldata] (template data). Main code: include/class.fml.php.
+  Live target: terrychay.com droplet, WordPress 7.1.5 multisite, PHP 8.5.4, Jetpack network-active
+  (Photon/Image CDN rewrites img src). FML active on terrychay.com and blog.tinkerapp.com
+  (theme terry2k11-theme, child of Scrawl) and thesimplist.terrychay.com (thesimplist-isabelle).
+  No local WordPress: develop here, copy to the droplet, test live, roll back with git there.
+  The theme fix lives in a separate repo: ~/Developer/terry2k11-theme (GitHub tychay/terry2k11-theme).
+
+rules:
+  proposal:
+    - Say which live posts/pages show the problem and how many
+    - List deferred features explicitly
+  specs:
+    - Every scenario must be checkable on the live site (curl, wp eval, headless Chrome screenshot) or by Terry in a browser; label which
+  design:
+    - Keep diffs surgical; this is a revival, not a rewrite
+    - Say how each change is rolled back on the droplet
+  adr:
+    - Only for decisions meeting all four ADR criteria
+  tasks:
+    - Each task ends with a verifiable check
+    - Re-check all three FML sites after any deploy
