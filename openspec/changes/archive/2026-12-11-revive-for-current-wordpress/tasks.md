@@ -25,6 +25,6 @@
 
 ## 5. Land
 
-- [ ] 5.1 Commit + push plugin to GitHub `master` (with openspec/, adr/, CLAUDE.md); on the droplet `git pull`. Check: droplet `git status` clean at the new commit.
-- [ ] 5.2 Commit + push theme; on the droplet `git pull` in the theme checkout. Check: clean.
-- [ ] 5.3 Archive the change (`openspec archive`). Check: `openspec/specs/image-rendering` and `photo-page` exist.
+- [x] 5.1 Commit + push plugin to GitHub `master` (with openspec/, adr/, CLAUDE.md); on the droplet `git pull`. Check: droplet `git status` clean at the new commit.
+- [x] 5.2 Commit + push theme; on the droplet `git pull` in the theme checkout. Check: clean.
+- [x] 5.3 Archive the change (`openspec archive`). Check: `openspec/specs/image-rendering` and `photo-page` exist.
