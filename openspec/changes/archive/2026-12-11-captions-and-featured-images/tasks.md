@@ -18,5 +18,5 @@
 
 ## 3. Land
 
-- [ ] 3.1 Commit + push; droplet `git reset --hard origin/master` after verifying no drift. Check: clean.
-- [ ] 3.2 Archive change. Check: `openspec/specs/photo-caption`, `media-import` exist.
+- [x] 3.1 Commit + push; droplet `git reset --hard origin/master` after verifying no drift. Check: clean.
+- [x] 3.2 Archive change. Check: `openspec/specs/photo-caption`, `media-import` exist.
